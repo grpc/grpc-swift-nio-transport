@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#if canImport(NIOSSL)
 internal import GRPCCore
 package import GRPCNIOTransportCore
 internal import NIOCertificateReloading
@@ -246,3 +247,4 @@ extension TLSConfiguration {
     }
   }
 }
+#endif

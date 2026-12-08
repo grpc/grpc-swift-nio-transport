@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#if canImport(NIOSSL)
 internal import NIOSSL
 internal import SwiftASN1
 internal import X509
@@ -29,3 +30,4 @@ extension X509.ValidatedCertificateChain {
     self.init(uncheckedCertificateChain: certs)
   }
 }
+#endif

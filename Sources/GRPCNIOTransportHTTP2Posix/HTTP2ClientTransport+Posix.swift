@@ -18,7 +18,9 @@ public import GRPCCore
 public import GRPCNIOTransportCore  // should be @usableFromInline
 public import NIOCore  // has to be public because of EventLoopGroup param in init
 public import NIOPosix  // has to be public because of default argument value in init
+#if canImport(NIOSSL)
 private import NIOSSL
+#endif
 
 @available(gRPCSwiftNIOTransport 2.0, *)
 extension HTTP2ClientTransport {
@@ -142,14 +144,16 @@ extension HTTP2ClientTransport.Posix {
     private let config: HTTP2ClientTransport.Posix.Config
     private let eventLoopGroup: any EventLoopGroup
 
+    #if canImport(NIOSSL)
     private let sslContext: NIOSSLContext?
-    private let isPlainText: Bool
     private let customVerificationCallback:
       (
         @Sendable (
           [NIOSSLCertificate], EventLoopPromise<NIOSSLVerificationResultWithMetadata>
         ) -> Void
       )?
+    #endif
+    private let isPlainText: Bool
 
     init(
       eventLoopGroup: any EventLoopGroup,
@@ -161,9 +165,12 @@ extension HTTP2ClientTransport.Posix {
 
       switch transportSecurity.wrapped {
       case .plaintext:
+        #if canImport(NIOSSL)
         self.sslContext = nil
-        self.isPlainText = true
         self.customVerificationCallback = nil
+        #endif
+        self.isPlainText = true
+      #if canImport(NIOSSL)
       case .tls(let tlsConfig):
         do {
           self.sslContext = try NIOSSLContext(configuration: TLSConfiguration(tlsConfig))
@@ -176,10 +183,13 @@ extension HTTP2ClientTransport.Posix {
             cause: error
           )
         }
+      #endif
       case .customSecure:
+        #if canImport(NIOSSL)
         self.sslContext = nil
-        self.isPlainText = false
         self.customVerificationCallback = nil
+        #endif
+        self.isPlainText = false
       }
     }
 
@@ -191,6 +201,7 @@ extension HTTP2ClientTransport.Posix {
         group: self.eventLoopGroup
       ).connect(to: address) { channel in
         channel.eventLoop.makeCompletedFuture {
+          #if canImport(NIOSSL)
           if let sslContext = self.sslContext {
             if let customVerificationCallback = self.customVerificationCallback {
               try channel.pipeline.syncOperations.addHandler(
@@ -209,6 +220,7 @@ extension HTTP2ClientTransport.Posix {
               )
             }
           }
+          #endif
 
           return try channel.pipeline.syncOperations.configureGRPCClientPipeline(
             channel: channel,

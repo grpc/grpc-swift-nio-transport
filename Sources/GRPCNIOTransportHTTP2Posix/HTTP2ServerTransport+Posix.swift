@@ -20,7 +20,9 @@ internal import NIOCore
 internal import NIOExtras
 internal import NIOHTTP2
 public import NIOPosix  // has to be public because of default argument value in init
+#if canImport(NIOSSL)
 private import NIOSSL
+#endif
 private import SwiftASN1
 private import Synchronization
 public import X509
@@ -96,6 +98,7 @@ extension HTTP2ServerTransport {
         Never
       > {
         let tls: HTTP2ServerTransport.ConnectionConfigurator.TLS
+        #if canImport(NIOSSL)
         let sslContext: NIOSSLContext?
         let customVerificationCallback:
           (
@@ -103,13 +106,17 @@ extension HTTP2ServerTransport {
               [NIOSSLCertificate], EventLoopPromise<NIOSSLVerificationResultWithMetadata>
             ) -> Void
           )?
+        #endif
 
         switch self.transportSecurity.wrapped {
         case .plaintext:
           tls = .none
+          #if canImport(NIOSSL)
           sslContext = nil
           customVerificationCallback = nil
+          #endif
 
+        #if canImport(NIOSSL)
         case .tls(let tlsConfig):
           do {
             sslContext = try NIOSSLContext(configuration: TLSConfiguration(tlsConfig))
@@ -122,6 +129,7 @@ extension HTTP2ServerTransport {
           }
           tls = .configured(requireALPN: tlsConfig.requireALPN)
           customVerificationCallback = tlsConfig.customVerificationCallback
+        #endif
         }
 
         let serverChannel = try await ServerBootstrap(group: self.eventLoopGroup)
@@ -139,6 +147,7 @@ extension HTTP2ServerTransport {
           }
           .bind(to: self.address) { channel in
             channel.eventLoop.makeCompletedFuture {
+              #if canImport(NIOSSL)
               if let sslContext {
                 let sslHandler: NIOSSLServerHandler
                 if let callback = customVerificationCallback {
@@ -152,6 +161,7 @@ extension HTTP2ServerTransport {
 
                 try channel.pipeline.syncOperations.addHandler(sslHandler)
               }
+              #endif
             }.flatMap {
               connectionConfigurator.configure(channel: channel, tls: tls)
             }
@@ -275,6 +285,7 @@ extension HTTP2ServerTransport {
       ) { channel in
         var context = HTTP2ServerTransport.Posix.Context()
 
+        #if canImport(NIOSSL)
         do {
           // The validated certificate chain is only available when using a custom verification callback, while the
           // peer certificate is only available when using the BoringSSL backend. But if we can get the certificate
@@ -291,6 +302,7 @@ extension HTTP2ServerTransport {
             context.peerCertificate = swiftCert
           }
         } catch {}
+        #endif
 
         // NIO's `SocketAddress` has no vsock representation, so the peer's address has to come
         // from the channel option rather than from `remoteAddress`. The transport-specific context
