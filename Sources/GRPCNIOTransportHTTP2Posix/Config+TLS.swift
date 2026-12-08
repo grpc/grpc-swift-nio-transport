@@ -15,9 +15,13 @@
  */
 
 private import GRPCCore
+#if canImport(NIOSSL)
 public import NIOCertificateReloading
+#endif
 public import NIOCore
+#if canImport(NIOSSL)
 public import NIOSSL
+#endif
 
 @available(gRPCSwiftNIOTransport 2.0, *)
 extension HTTP2ServerTransport.Posix {
@@ -25,7 +29,9 @@ extension HTTP2ServerTransport.Posix {
   public struct TransportSecurity: Sendable {
     package enum Wrapped: Sendable {
       case plaintext
+      #if canImport(NIOSSL)
       case tls(TLS)
+      #endif
     }
 
     package let wrapped: Wrapped
@@ -33,6 +39,7 @@ extension HTTP2ServerTransport.Posix {
     /// This connection is plaintext; no encryption takes place.
     public static let plaintext = Self(wrapped: .plaintext)
 
+    #if canImport(NIOSSL)
     /// Secure connections with the given TLS configuration.
     public static func tls(_ tls: TLS) -> Self {
       Self(wrapped: .tls(tls))
@@ -141,9 +148,11 @@ extension HTTP2ServerTransport.Posix {
         configure(&config)
       }
     }
+    #endif
   }
 }
 
+#if canImport(NIOSSL)
 @available(gRPCSwiftNIOTransport 2.0, *)
 extension HTTP2ServerTransport.Posix.TransportSecurity {
   /// TLS configuration for the Posix server transport.
@@ -260,6 +269,7 @@ extension HTTP2ServerTransport.Posix.TransportSecurity {
     }
   }
 }
+#endif
 
 @available(gRPCSwiftNIOTransport 2.0, *)
 extension HTTP2ClientTransport.Posix {
@@ -267,7 +277,9 @@ extension HTTP2ClientTransport.Posix {
   public struct TransportSecurity: Sendable {
     package enum Wrapped: Sendable {
       case plaintext
+      #if canImport(NIOSSL)
       case tls(TLS)
+      #endif
       /// Custom secure transport.
       ///
       /// Use this in conjunction with `Config.channelDebuggingCallbacks.onCreateTCPConnection`
@@ -281,10 +293,12 @@ extension HTTP2ClientTransport.Posix {
     /// This connection is plaintext; no encryption takes place.
     public static let plaintext = Self(wrapped: .plaintext)
 
+    #if canImport(NIOSSL)
     /// Secure the connection with the given TLS configuration.
     public static func tls(_ tls: TLS) -> Self {
       Self(wrapped: .tls(tls))
     }
+    #endif
 
     /// Secure the connection with a custom secure transport mechanism.
     ///
@@ -294,6 +308,7 @@ extension HTTP2ClientTransport.Posix {
     @available(gRPCSwiftNIOTransport 2.8, *)
     public static let customSecure = Self(wrapped: .customSecure)
 
+    #if canImport(NIOSSL)
     /// Secure the connection with TLS using the default configuration.
     ///
     /// - Parameters:
@@ -359,9 +374,11 @@ extension HTTP2ClientTransport.Posix {
         configure(&config)
       }
     }
+    #endif
   }
 }
 
+#if canImport(NIOSSL)
 @available(gRPCSwiftNIOTransport 2.0, *)
 extension HTTP2ClientTransport.Posix.TransportSecurity {
   /// TLS configuration for the Posix client transport.
@@ -520,3 +537,4 @@ extension CertificateReloader {
     return (certificateChain, privateKey)
   }
 }
+#endif

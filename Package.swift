@@ -90,6 +90,11 @@ let defaultSwiftSettings: [SwiftSetting] =
 
 // -------------------------------------------------------------------------------------------------
 
+// swift-nio-ssl doesn't support Windows: TLS is unavailable there, plaintext still works.
+let platformsWithNIOSSL: [Platform] = [
+  .macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS, .linux, .android, .openbsd, .wasi,
+]
+
 let targets: [Target] = [
   // C-module for z-lib shims
   .target(
@@ -132,10 +137,18 @@ let targets: [Target] = [
       .target(name: "GRPCNIOTransportCore"),
       .product(name: "GRPCCore", package: "grpc-swift-2"),
       .product(name: "NIOPosix", package: "swift-nio"),
-      .product(name: "NIOSSL", package: "swift-nio-ssl"),
+      .product(
+        name: "NIOSSL",
+        package: "swift-nio-ssl",
+        condition: .when(platforms: platformsWithNIOSSL)
+      ),
       .product(name: "X509", package: "swift-certificates"),
       .product(name: "SwiftASN1", package: "swift-asn1"),
-      .product(name: "NIOCertificateReloading", package: "swift-nio-extras"),
+      .product(
+        name: "NIOCertificateReloading",
+        package: "swift-nio-extras",
+        condition: .when(platforms: platformsWithNIOSSL)
+      ),
     ],
     cSettings: [
       // Required for `struct ucred` and `SO_PEERCRED`.
