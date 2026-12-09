@@ -27,13 +27,22 @@ internal import Musl
 
 @available(gRPCSwiftNIOTransport 2.13, *)
 extension Channel {
+  /// Whether this channel's local address is a Unix domain socket address.
+  internal var isUnixDomainSocket: Bool {
+    if case .unixDomainSocket? = self.localAddress {
+      return true
+    } else {
+      return false
+    }
+  }
+
   /// Reads kernel-validated peer credentials from this channel's underlying socket.
   ///
   /// Returns `nil` when UDS peer credentials aren't available.
   internal func unixDomainSocketPeerCredentials() async -> UnixDomainSocketCredentials? {
     // `SO_PEERCRED` and `LOCAL_PEERCRED` don't fail for other socket types: Linux reports a zero
     // process ID with `(uid_t)-1`, and Darwin succeeds without writing anything.
-    guard case .unixDomainSocket? = self.localAddress else { return nil }
+    guard self.isUnixDomainSocket else { return nil }
     guard let provider = self as? any SocketOptionProvider else { return nil }
 
     #if canImport(Darwin)
