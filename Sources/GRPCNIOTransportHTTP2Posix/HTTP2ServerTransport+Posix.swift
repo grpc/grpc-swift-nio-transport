@@ -255,8 +255,6 @@ extension HTTP2ServerTransport {
       // Whether the peer of a connection to this server can be described by a vsock address. The
       // address of a listener gRPC is handed as a descriptor isn't known, so those don't count.
       let isVirtualSocket = address.socketAddress?.virtualSocket != nil
-      // Likewise, only a Unix domain socket has peer credentials.
-      let isUnixDomainSocket = address.socketAddress?.unixDomainSocket != nil
       self.underlyingTransport = Custom(
         eventLoopGroup: eventLoopGroup,
         quiescingHelper: ServerQuiescingHelper(group: eventLoopGroup),
@@ -301,7 +299,10 @@ extension HTTP2ServerTransport {
           context.virtualSocketPeerContextID = .init(vsockAddress.cid)
         }
 
-        if isUnixDomainSocket {
+        // Only a Unix domain socket has peer credentials. The accepted connection's local address
+        // says whether it is one, whether the transport bound the listener or was handed it as a
+        // descriptor, and NIO caches that address, so checking it costs no system call.
+        if channel.isUnixDomainSocket {
           context.unixDomainSocketCredentials = await channel.unixDomainSocketPeerCredentials()
         }
 
@@ -358,7 +359,7 @@ extension HTTP2ServerTransport.Posix {
       GRPCNIOTransportCore.SocketAddress.VirtualSocket.ContextID?
 
     /// Kernel-validated credentials of the peer process, when the transport is bound to a Unix
-    /// domain socket.
+    /// domain socket, or was handed a listening Unix domain socket as a descriptor.
     ///
     /// This is `nil` for connections which aren't Unix domain sockets, and on platforms where peer
     /// credentials are unavailable.
